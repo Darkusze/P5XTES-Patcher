@@ -2,7 +2,7 @@
 
 Este documento detalla con precisión técnica la lógica de trabajo, manipulación de archivos, integración con GitHub, gestión de versiones, configuración y ejecución del juego implementadas en **P5XTES Patcher**.
 
-> **Estado del documento (migración a Tauri v2):** especificación actualizada a la arquitectura **post-XUnity**. El motor de traducción es **P5XTES.FastTranslator** (secciones 1, 3, 8 y 9) y la ocultación de ID se delega al plugin **P5XProfileIDHider** (sección 4). Toda regla ligada a XUnity AutoTranslator (`AutoTranslatorConfig.ini`, `tl_lang`, fix de rutas `\` → `/` en Linux, regex sobre `UI.txt`) ha sido eliminada de la especificación. Esta especificación es la referencia de lógica de negocio para el port a Tauri v2; el framework de UI no forma parte del contrato.
+> **Estado del documento (migración a Tauri v2):** especificación actualizada a la arquitectura **post-XUnity**. El motor de traducción es **P5XTES.FastTranslator** (secciones 1, 3, 8 y 9) y la ocultación de ID se delega al plugin **P5XProfileIDHider** (sección 4). Toda regla ligada a XUnity AutoTranslator (`AutoTranslatorConfig.ini`, `tl_lang`, fix de rutas `\` → `/` en Linux, regex sobre `UI.txt`) ha sido eliminada de la especificación. Esta especificación es la referencia de lógica de trabajo para el port a Tauri v2; el framework de UI no forma parte del contrato.
 
 ---
 
