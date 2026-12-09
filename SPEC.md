@@ -1,4 +1,4 @@
-# Especificación Técnica de Lógica de Negocio — P5XTES Patcher
+# Especificación Técnica de Lógica de Trabajo — P5XTES Patcher
 
 Este documento detalla con precisión técnica la lógica de negocio, manipulación de archivos, integración con GitHub, gestión de versiones, configuración y ejecución del juego implementadas en **P5XTES Patcher**.
 
