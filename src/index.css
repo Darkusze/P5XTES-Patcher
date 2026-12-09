@@ -1,0 +1,239 @@
+@import "tailwindcss";
+
+/*
+  P5XTES Patcher v4: sistema de diseño.
+  Identidad: collage/póster de Persona 5 The Phantom X.
+  Diales: ENERGY 3 / RHYTHM 3 / MOTION 2.
+
+  Decisiones con motivo (R-31):
+  - Rojo #E8112D solo en acción primaria, navegación activa y progreso en curso.
+    El rojo es la marca del juego; no se usa como decoración general.
+  - Oro #FFC72C solo para estados de atención (actualización disponible, foco,
+    feedback de guardado). Escasez deliberada: si el oro aparece, significa algo.
+  - Superficies casi negras (#0B0B0F/#1A1A22): la app vive dentro del lenguaje
+    nocturno de P5X pedido por el brief.
+  - "Papel cortado": todo contenedor recorta esquinas a 45° (clip-path), radio 0.
+    Es el motivo de identidad que comparten tarjetas, botones, chips y modales.
+  - Sombras: solo el modal (flota sobre el contenido; el resto usa bordes).
+  - Textura de semitonos (halftone): textura de impresión/cómic propia del arte
+    de Persona 5; se usa en un único punto (cabecera de página) y muy tenue.
+*/
+@theme {
+  --color-ink-950: #0b0b0f;
+  --color-ink-900: #111117;
+  --color-ink-850: #15151c;
+  --color-ink-800: #1a1a22;
+  --color-ink-700: #26262f;
+  --color-ink-600: #383844;
+  --color-blood: #e8112d;
+  --color-blood-bright: #ff2440;
+  --color-blood-deep: #a50d20;
+  --color-gold: #ffc72c;
+  --color-bone: #f6f3ec;
+  --color-smoke: #9b98a3;
+
+  --font-display: "Big Shoulders Display Variable", "Big Shoulders Display",
+    "Arial Narrow", sans-serif;
+  --font-body: "Barlow", "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-ink-950);
+    color: var(--color-bone);
+    font-family: var(--font-body);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-blood);
+    color: #fff;
+  }
+
+  /* R-32/R-39: foco siempre visible y cursores con estado. */
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  a,
+  select,
+  summary,
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  input,
+  textarea {
+    cursor: text;
+  }
+}
+
+/* ---------- Motivo de identidad: papel cortado ---------- */
+
+.cut {
+  --cut: 14px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+
+.cut-sm {
+  --cut: 6px;
+}
+
+.cut-xs {
+  --cut: 3px;
+}
+
+/* ---------- Tipografía display ---------- */
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+
+/* El display se inclina; el texto de cuerpo nunca (principio 3). */
+.slant {
+  transform: skewX(-7deg);
+}
+
+.slab {
+  transform: skewX(-10deg);
+}
+
+.unslab {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+/* ---------- Semitonos (único uso: cabecera de página) ---------- */
+
+.halftone {
+  background-image: radial-gradient(
+    rgba(232, 17, 45, 0.55) 1.1px,
+    transparent 1.5px
+  );
+  background-size: 11px 11px;
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 88%);
+}
+
+/* ---------- Movimiento ---------- */
+
+/* Transición de página: un solo gesto por navegación (MOTION 2). */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(26px) skewX(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-in {
+  animation: page-in 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toast-in {
+  animation: toast-in 0.22s ease-out both;
+}
+
+/* Rayas diagonales de la barra de progreso: comunican "operación en curso".
+   El barrido se desplaza exactamente un periodo de raya (12px) para el bucle. */
+@keyframes barber {
+  from {
+    transform: skewX(-20deg) translateX(0);
+  }
+  to {
+    transform: skewX(-20deg) translateX(12px);
+  }
+}
+
+.barber {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.3) 0 5px,
+    transparent 5px 12px
+  );
+  animation: barber 0.65s linear infinite;
+}
+
+/* Barras y chips "comprobando": pulso muy sutil. */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.breathe {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Scrollbars internos (listas de mods) ---------- */
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-ink-700);
+  border: 2px solid var(--color-ink-950);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-700) transparent;
+}

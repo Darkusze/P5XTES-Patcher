@@ -1,0 +1,14 @@
+# Dependencias y compilaciones web
+node_modules/
+dist/
+dist-ssr/
+
+# Compilaciones de Rust / Tauri (pesan varios GB)
+src-tauri/target/
+
+# Archivos de sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
