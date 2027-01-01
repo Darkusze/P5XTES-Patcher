@@ -14,6 +14,7 @@ import {
   type Ref,
 } from "react";
 import { IconCheck, IconRefresh, IconX } from "./icons";
+import { useI18n } from "../i18n/useI18n";
 
 // ---------- Toasts ----------
 
@@ -183,6 +184,7 @@ export function Chip({
   estado: ChipEstado;
   className?: string;
 }) {
+  const { t } = useI18n();
   const base =
     "cut-xs inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold";
   switch (estado) {
@@ -190,38 +192,38 @@ export function Chip({
       return (
         <span className={`${base} text-bone inset-ring inset-ring-ink-600 ${className}`}>
           <IconCheck className="h-3.5 w-3.5 text-gold" />
-          Al día
+          {t("chip.upToDate")}
         </span>
       );
     case "actualizacion":
       return (
         <span className={`${base} bg-gold text-ink-950 ${className}`}>
           <IconRefresh className="h-3.5 w-3.5" />
-          Actualización disponible
+          {t("chip.updateAvailable")}
         </span>
       );
     case "no-instalado":
       return (
         <span className={`${base} text-smoke inset-ring inset-ring-ink-600 ${className}`}>
-          No instalado
+          {t("chip.notInstalled")}
         </span>
       );
     case "no-disponible":
       return (
         <span className={`${base} text-smoke inset-ring inset-ring-ink-700 ${className}`}>
-          No disponible
+          {t("chip.unavailable")}
         </span>
       );
     case "descargando":
       return (
         <span className={`${base} breathe bg-blood text-white ${className}`}>
-          Descargando
+          {t("chip.downloading")}
         </span>
       );
     case "comprobando":
       return (
         <span className={`${base} breathe text-smoke inset-ring inset-ring-ink-600 ${className}`}>
-          Comprobando
+          {t("chip.checking")}
         </span>
       );
   }
@@ -361,6 +363,7 @@ export function InfoModal({
   children: ReactNode;
   onCerrar: () => void;
 }) {
+  const { t } = useI18n();
   const cerrarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -394,7 +397,7 @@ export function InfoModal({
         >
           <div className="flex items-start justify-between gap-4">
             <h2 className="display slant text-2xl text-bone">{titulo}</h2>
-            <IconButton label="Cerrar" onClick={onCerrar}>
+            <IconButton label={t("common.close")} onClick={onCerrar}>
               <IconX className="h-4.5 w-4.5" />
             </IconButton>
           </div>
@@ -403,7 +406,7 @@ export function InfoModal({
           </div>
           <div className="mt-6 flex justify-end">
             <Button ref={cerrarRef} onClick={onCerrar}>
-              Cerrar
+              {t("common.close")}
             </Button>
           </div>
         </div>
@@ -432,6 +435,7 @@ export function ConfirmModal({
   onConfirmar: () => void;
   onCerrar: () => void;
 }) {
+  const { t } = useI18n();
   const cancelarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -468,7 +472,7 @@ export function ConfirmModal({
         >
           <div className="flex items-start justify-between gap-4">
             <h2 className="display slant text-2xl text-bone">{titulo}</h2>
-            <IconButton label="Cerrar" onClick={onCerrar}>
+            <IconButton label={t("common.close")} onClick={onCerrar}>
               <IconX className="h-4.5 w-4.5" />
             </IconButton>
           </div>
@@ -477,7 +481,7 @@ export function ConfirmModal({
           </div>
           <div className="mt-6 flex justify-end gap-3">
             <Button variant="ghost" ref={cancelarRef} onClick={onCerrar}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               variant={peligroso ? "danger" : "primary"}

@@ -17,6 +17,7 @@ export type EstadoComponente =
 export interface Remoto {
   version: string | null;
   paquete: string | null;
+  fecha?: string | null;
 }
 
 export interface LocalVersiones {
@@ -115,8 +116,8 @@ export const backend = {
 };
 
 /** Normaliza cualquier error del backend a un texto presentable. */
-export function mensajeError(error: unknown): string {
+export function mensajeError(error: unknown, fallback = "Operation failed"): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
-  return "Operación fallida";
+  return fallback;
 }

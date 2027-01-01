@@ -11,6 +11,7 @@ mod installer;
 mod launcher;
 mod model;
 mod mods;
+mod translator_converter;
 mod updater;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

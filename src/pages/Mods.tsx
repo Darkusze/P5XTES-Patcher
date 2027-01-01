@@ -9,6 +9,7 @@ import {
   type ModInstalado,
   type ModRemoto,
 } from "../lib/backend";
+import { useI18n } from "../i18n/useI18n";
 import {
   IconDownload,
   IconPlus,
@@ -29,6 +30,7 @@ import {
 } from "../components/ui";
 
 export function Mods() {
+  const { t } = useI18n();
   const toast = useToast();
   const [mods, setMods] = useState<ModInstalado[]>([]);
   const [seleccion, setSeleccion] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function Mods() {
       );
       setError(null);
     } catch (e) {
-      setError(mensajeError(e));
+      setError(mensajeError(e, t("common.operationFailed")));
     } finally {
       setCargando(false);
     }
@@ -78,12 +80,14 @@ export function Mods() {
     try {
       await backend.alternarMod(m.carpeta, !m.habilitado);
       toast(
-        `${m.nombre} ${m.habilitado ? "desactivado" : "activado"}. Se aplicará al reiniciar el juego.`,
+        t(m.habilitado ? "mods.disabledToast" : "mods.enabledToast", {
+          name: m.nombre,
+        }),
         "exito",
       );
       await refrescar();
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     } finally {
       setProcesando(null);
     }
@@ -94,10 +98,10 @@ export function Mods() {
     setModalDesinstalar(false);
     try {
       await backend.desinstalarMod(mod.carpeta);
-      toast(`${mod.nombre} desinstalado.`, "exito");
+      toast(t("mods.uninstalledToast", { name: mod.nombre }), "exito");
       await refrescar();
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     }
   }
 
@@ -107,7 +111,7 @@ export function Mods() {
     try {
       setRemotos(await backend.consultarModsRemotos());
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     } finally {
       setCargandoRemotos(false);
     }
@@ -118,12 +122,18 @@ export function Mods() {
     setInstalando(remoto.url);
     try {
       const instalado = await backend.instalarMod(remoto.nombre, remoto.url);
-      toast(`${instalado.nombre} ${instalado.version} instalado.`, "exito");
+      toast(
+        t("mods.installedToast", {
+          name: instalado.nombre,
+          version: instalado.version,
+        }),
+        "exito",
+      );
       setModalRemotos(false);
       await refrescar();
       setSeleccion(instalado.carpeta);
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     } finally {
       setInstalando(null);
     }
@@ -131,9 +141,9 @@ export function Mods() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHead titulo="Gestor de mods">
+      <PageHead titulo={t("mods.title")}>
         <label className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-smoke">Filtrar</span>
+          <span className="text-xs font-semibold text-smoke">{t("mods.filter")}</span>
           <span className="slab cut-xs bg-ink-800 p-px transition-colors duration-150 focus-within:bg-gold">
             <span className="cut-xs flex items-center gap-2 bg-ink-900 px-3 py-2">
               <IconSearch className="h-4 w-4 text-smoke" />
@@ -141,7 +151,7 @@ export function Mods() {
                 type="search"
                 value={consulta}
                 onChange={(e) => setConsulta(e.target.value)}
-                placeholder="Nombre del mod"
+                placeholder={t("mods.searchPlaceholder")}
                 className="w-44 bg-transparent text-sm text-bone outline-none placeholder:text-ink-600"
               />
             </span>
@@ -149,7 +159,7 @@ export function Mods() {
         </label>
         <Button onClick={() => void abrirRemotos()}>
           <IconPlus className="h-4 w-4" />
-          Instalar desde GitHub
+          {t("mods.installFromGithub")}
         </Button>
       </PageHead>
 
@@ -158,27 +168,26 @@ export function Mods() {
           <div className="cut min-h-0 w-full overflow-y-auto bg-ink-850">
             {cargando ? (
               <div className="flex h-full items-center justify-center p-8 text-sm text-smoke">
-                Cargando mods…
+                {t("mods.loading")}
               </div>
             ) : error ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <p className="text-sm font-semibold text-bone">No se pudo leer BepInEx/plugins</p>
+                <p className="text-sm font-semibold text-bone">{t("mods.loadErrorTitle")}</p>
                 <p className="max-w-[40ch] text-xs text-smoke">{error}</p>
                 <Button variant="outline" onClick={() => void refrescar()}>
                   <IconRefresh className="h-4 w-4" />
-                  Reintentar
+                  {t("common.retry")}
                 </Button>
               </div>
             ) : filtrados.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
                 <p className="text-sm font-semibold text-bone">
                   {mods.length === 0
-                    ? "No hay mods instalados"
-                    : `Ningún mod coincide con "${consulta}"`}
+                    ? t("mods.emptyInstalled")
+                    : t("mods.emptyFilter", { query: consulta })}
                 </p>
                 <p className="max-w-[36ch] text-xs text-smoke">
-                  Prueba con otro nombre o instala uno nuevo desde los releases
-                  de GitHub.
+                  {t("mods.emptyHint")}
                 </p>
               </div>
             ) : (
@@ -200,7 +209,7 @@ export function Mods() {
                         {m.nombre}
                       </span>
                       <span className="text-xs tabular-nums text-smoke">
-                        {m.version ? `v${m.version}` : "Versión desconocida"}
+                        {m.version ? `v${m.version}` : t("mods.unknownVersion")}
                       </span>
                     </button>
                     <SwitchMod
@@ -210,7 +219,7 @@ export function Mods() {
                       deshabilitado={procesando === m.carpeta}
                     />
                     <IconButton
-                      label={`Desinstalar ${m.nombre}`}
+                      label={t("mods.uninstallNamed", { name: m.nombre })}
                       onClick={() => {
                         setSeleccion(m.carpeta);
                         setModalDesinstalar(true);
@@ -241,9 +250,14 @@ export function Mods() {
                 />
                 <MetaGrid
                   filas={[
-                    { k: "Versión", v: mod.version ? `v${mod.version}` : "—" },
-                    { k: "Estado", v: mod.habilitado ? "Activado" : "Desactivado" },
-                    { k: "Carpeta", v: mod.nombre },
+                    { k: t("common.version"), v: mod.version ? `v${mod.version}` : "—" },
+                    {
+                      k: t("common.status"),
+                      v: mod.habilitado
+                        ? t("mods.status.enabled")
+                        : t("mods.status.disabled"),
+                    },
+                    { k: t("common.folder"), v: mod.nombre },
                   ]}
                 />
                 <div className="mt-auto flex flex-col gap-3">
@@ -253,7 +267,7 @@ export function Mods() {
                     onClick={() => void alternar(mod)}
                     disabled={procesando === mod.carpeta}
                   >
-                    {mod.habilitado ? "Desactivar mod" : "Activar mod"}
+                    {mod.habilitado ? t("mods.disable") : t("mods.enable")}
                   </Button>
                   <Button
                     variant="danger"
@@ -261,17 +275,17 @@ export function Mods() {
                     onClick={() => setModalDesinstalar(true)}
                   >
                     <IconTrash className="h-4 w-4" />
-                    Desinstalar
+                    {t("mods.uninstall")}
                   </Button>
                 </div>
               </>
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
                 <p className="text-sm font-semibold text-bone">
-                  Ningún mod seleccionado
+                  {t("mods.noSelectionTitle")}
                 </p>
                 <p className="max-w-[30ch] text-xs text-smoke">
-                  Elige un mod de la lista para ver su estado y sus acciones.
+                  {t("mods.noSelectionHint")}
                 </p>
               </div>
             )}
@@ -283,16 +297,16 @@ export function Mods() {
       {mod && (
         <ConfirmModal
           abierto={modalDesinstalar}
-          titulo={`Desinstalar ${mod.nombre}`}
+          titulo={t("mods.confirmTitle", { name: mod.nombre })}
           peligroso
-          confirmarTexto="Desinstalar"
+          confirmarTexto={t("mods.confirmButton")}
           onCerrar={() => setModalDesinstalar(false)}
           onConfirmar={() => void desinstalar()}
           descripcion={
             <>
-              Se elimina por completo la carpeta{" "}
-              <span className="font-semibold text-bone">{mod.carpeta}</span>.
-              Esta acción no se puede deshacer.
+              {t("mods.confirmDesc.a")}
+              <span className="font-semibold text-bone">{mod.carpeta}</span>
+              {t("mods.confirmDesc.b")}
             </>
           }
         />
@@ -326,12 +340,17 @@ function SwitchMod({
   nombre: string;
   deshabilitado: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={activo}
-      aria-label={`${activo ? "Desactivar" : "Activar"} ${nombre}`}
+      aria-label={
+        activo
+          ? t("mods.switch.deactivate", { name: nombre })
+          : t("mods.switch.activate", { name: nombre })
+      }
       onClick={onToggle}
       disabled={deshabilitado}
       className={`cut-xs relative h-6 w-11 shrink-0 transition-colors duration-150 disabled:opacity-50 ${
@@ -365,6 +384,7 @@ function ModalRemotos({
   onCerrar: () => void;
   onInstalar: (m: ModRemoto) => void;
 }) {
+  const { t } = useI18n();
   const cerrarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -393,28 +413,28 @@ function ModalRemotos({
           className="max-h-[70vh] overflow-y-auto bg-ink-850 p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Instalar desde GitHub"
+          aria-label={t("mods.remote.title")}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="display slant text-2xl text-bone">
-                Instalar desde GitHub
+                {t("mods.remote.title")}
               </h2>
               <p className="mt-1 text-xs text-smoke">
-                Releases de Darkusze/P5X-Mod
+                {t("mods.remote.subtitle")}
               </p>
             </div>
-            <IconButton ref={cerrarRef} onClick={onCerrar} label="Cerrar">
+            <IconButton ref={cerrarRef} onClick={onCerrar} label={t("common.close")}>
               <IconX className="h-4.5 w-4.5" />
             </IconButton>
           </div>
 
           {cargando ? (
-            <p className="mt-6 text-sm text-smoke">Consultando releases…</p>
+            <p className="mt-6 text-sm text-smoke">{t("mods.remote.loading")}</p>
           ) : remotos.length === 0 ? (
             <p className="mt-6 text-sm text-smoke">
-              No hay paquetes de mods publicados.
+              {t("mods.remote.empty")}
             </p>
           ) : (
             <ul className="mt-5 flex flex-col gap-2">
@@ -441,12 +461,12 @@ function ModalRemotos({
                       {instalando === r.url ? (
                         <>
                           <IconDownload className="breathe h-3.5 w-3.5" />
-                          Descargando
+                          {t("mods.remote.downloading")}
                         </>
                       ) : yaInstalado ? (
-                        "Instalado"
+                        t("mods.remote.installed")
                       ) : (
-                        "Instalar"
+                        t("mods.remote.install")
                       )}
                     </Button>
                   </li>

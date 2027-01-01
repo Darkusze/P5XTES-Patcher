@@ -36,7 +36,11 @@ fn estado(config: &Config) -> EstadoInicial {
 
 fn remoto(paquete: Option<PaqueteRemoto>) -> Remoto {
     match paquete {
-        Some(p) => Remoto { version: Some(p.version), paquete: Some(p.nombre) },
+        Some(p) => Remoto {
+            version: Some(p.version),
+            paquete: Some(p.nombre),
+            fecha: None,
+        },
         None => Remoto::no_disponible(),
     }
 }
@@ -115,18 +119,27 @@ pub async fn comprobar_versiones(servidor: String) -> Result<ResultadoComprobaci
     let config = config::cargar();
     let paquetes = github_api::paquetes_p5xtes().await?;
     let traductor = remoto(paquetes.core);
-    let textos = if !model::textos_disponibles(&servidor) {
+    let textos = if !model::textos_disponibles(&servidor)
+        || (model::es_servidor_asiatico(&servidor)
+            && !model::textos_asiaticos_disponibles(&config.idioma_traduccion))
+        || (model::es_servidor_oficial_es(&servidor)
+            && !model::paquetes_es_disponibles(&config.idioma_traduccion))
+    {
         Remoto::no_disponible()
     } else if model::es_servidor_asiatico(&servidor) {
-        let sha = github_api::commit_sha(&servidor).await?;
+        let commit = github_api::ultimo_commit(&servidor).await?;
         Remoto {
-            version: Some(sha.chars().take(7).collect()),
+            version: Some(commit.sha.chars().take(7).collect()),
             paquete: Some(format!("P5XTranslate/{servidor}")),
+            fecha: (!commit.fecha.is_empty()).then_some(commit.fecha),
         }
     } else {
         remoto(paquetes.texto)
     };
-    let texturas = if model::texturas_disponibles(&servidor) {
+    let texturas = if model::texturas_disponibles(&servidor)
+        && (!model::es_servidor_oficial_es(&servidor)
+            || model::paquetes_es_disponibles(&config.idioma_traduccion))
+    {
         remoto(paquetes.textura)
     } else {
         Remoto::no_disponible()

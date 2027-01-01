@@ -1,8 +1,8 @@
-# Especificación Técnica de Lógica de Negocio — P5XTES Patcher
+# Especificación Técnica de Lógica de Trabajo — P5XTES Patcher
 
-Este documento detalla con precisión técnica la lógica de negocio, manipulación de archivos, integración con GitHub, gestión de versiones, configuración y ejecución del juego implementadas en **P5XTES Patcher**.
+Este documento detalla con precisión técnica la lógica de trabajo, manipulación de archivos, integración con GitHub, gestión de versiones, configuración y ejecución del juego implementadas en **P5XTES Patcher**.
 
-> **Estado del documento (migración a Tauri v2):** especificación actualizada a la arquitectura **post-XUnity**. El motor de traducción es **P5XTES.FastTranslator** (secciones 1, 3, 8 y 9) y la ocultación de ID se delega al plugin **P5XProfileIDHider** (sección 4). Toda regla ligada a XUnity AutoTranslator (`AutoTranslatorConfig.ini`, `tl_lang`, fix de rutas `\` → `/` en Linux, regex sobre `UI.txt`) ha sido eliminada de la especificación. Esta especificación es la referencia de lógica de negocio para el port a Tauri v2; el framework de UI no forma parte del contrato.
+> **Estado del documento (migración a Tauri v2):** especificación actualizada a la arquitectura **post-XUnity**. El motor de traducción es **P5XTES.FastTranslator** (secciones 1, 3, 8 y 9) y la ocultación de ID se delega al plugin **P5XProfileIDHider** (sección 4). Toda regla ligada a XUnity AutoTranslator (`AutoTranslatorConfig.ini`, `tl_lang`, fix de rutas `\` → `/` en Linux, regex sobre `UI.txt`) ha sido eliminada de la especificación. Esta especificación es la referencia de lógica de trabajo para el port a Tauri v2; el framework de UI no forma parte del contrato.
 
 ---
 
@@ -15,8 +15,8 @@ La aplicación interactúa con repositorios de GitHub para obtener releases, met
 | Componente / Lógica | Repositorio GitHub | Endpoint / URL de API | Cabeceras HTTP |
 |---|---|---|---|
 | **Traductor, Textos ES, Texturas ES** | `Darkusze/P5XTES` | `https://api.github.com/repos/Darkusze/P5XTES/releases/latest` | `User-Agent: P5XTES-Patcher` |
-| **Commit SHA (KR, TW, CN)** | `JayJay34/P5XTranslate` | `https://api.github.com/repos/JayJay34/P5XTranslate/commits?path={SRV}&sha=main&per_page=1` | `User-Agent: P5XTES-Patcher` |
-| **Textos EN (KR, TW, CN)** | `JayJay34/P5XTranslate` | `https://api.github.com/repos/JayJay34/P5XTranslate/zipball/main` | `User-Agent: P5XTES-Patcher`<br>`Accept: application/zip` |
+| **Último commit (SHA/fecha, KR, TW, CN)** | `JayJay34/P5XTranslate` | `https://api.github.com/repos/JayJay34/P5XTranslate/commits?path={SRV}&sha=main&per_page=1` | `User-Agent: P5XTES-Patcher` |
+| **Textos EN (KR, TW, CN)** | `JayJay34/P5XTranslate` | `https://github.com/JayJay34/P5XTranslate/archive/refs/heads/main.zip` | `User-Agent: P5XTES-Patcher`<br>`Accept: application/zip` |
 | **Gestor de Mods de BepInEx** | `Darkusze/P5X-Mod` | `https://api.github.com/repos/Darkusze/P5X-Mod/releases` | `User-Agent: P5XTES-Patcher` |
 
 *Donde `{SRV}` toma el valor `"KR"`, `"TW"` o `"CN"`.
@@ -29,23 +29,38 @@ La API de GitHub Releases devuelve un JSON del que se extraen todas las URLs (`b
   - Estructura interna del ZIP: prefijo `BepInEx/...`. A partir de la migración a FastTranslator, el CORE incluye en `BepInEx/plugins/` los binarios del motor: `P5XTES.FastTranslator.dll` **y** `YamlDotNet.dll` (ambos obligatorios en PC).
   - Directorio destino: Directorio raíz del juego (`rutaRaiz`).
   - Tras extraer: ejecutar el flujo de instalación de FastTranslator (sección 9). **Ya no se re-escribe `AutoTranslatorConfig.ini`** (el archivo se elimina por la limpieza de la sección 8).
-- **Textos (TEXTO) - Servidores Global / SEA**: Nombre empieza por `"Only"`, contiene `"text"` y NO contiene `"texture"`. Ej: `Only.text.2.5.0.zip`.
+- **Disponibilidad por idioma de traducción (Global / SEA / JP)**:
+  - Los paquetes oficiales de Textos y Texturas de `Darkusze/P5XTES` están en español y solo están disponibles cuando `idioma_traduccion == "es"` (ver §1.3 para servidores asiáticos).
+  - Con cualquier otro valor (`en`, `fr`, `br`, `it`, `off`): `comprobar_versiones` devuelve Textos y Texturas como `No disponible` sin consultar GitHub, `install.rs` rechaza instalarlos y la UI muestra ambas tarjetas con estado No disponible / Unavailable, botón deshabilitado y la nota indicando que deben seleccionar Español (ES) en Ajustes → Idioma de traducción.
+  - El Traductor (CORE) sigue disponible independientemente del idioma de traducción.
+- **Textos (TEXTO) - Servidores Global / SEA / JP**: Nombre empieza por `"Only"`, contiene `"text"` y NO contiene `"texture"`. Ej: `Only.text.2.5.0.zip`. (El patrón de assets se comparte con el resto de servidores; la selección de servidor determina qué paquete se instala).
   - Estructura interna del ZIP: prefijo `Translation/es/Text/...`. Contenido: los **3 JSON** — diccionario(s) `{"original": "traducción"}`, `sustituciones_es.json` (`{"original": "traducción"}` de palabras) y `regex_es.json` (`[{"p": "patrón", "r": "reemplazo"}]`).
   - Directorio destino: `<rutaRaiz>\BepInEx`.
   - Limpieza previa: se reemplaza **entera** la carpeta `<rutaRaiz>\BepInEx\Translation\es\Text` (el plugin carga recursivamente todos los `.json`/`.txt` de esa carpeta: no debe quedar ningún archivo obsoleto). `Translation\es\Text_YAML\` es una ruta hermana y no se ve afectada.
-- **Texturas (TEXTURA) - Servidores Global / SEA**: Nombre empieza por `"Only"` y contiene `"texture"`. Ej: `Only.texture.4.0.6.zip`.
+- **Texturas (TEXTURA) - Servidores Global / SEA / JP**: Nombre empieza por `"Only"` y contiene `"texture"`. Ej: `Only.texture.4.0.6.zip`. Sujeto a la misma regla de disponibilidad por idioma (`idioma_traduccion == "es"`).
   - Estructura interna del ZIP: prefijo `Translation/es/Texture/...`. Contenido: `*.png` (texturas y atlas traducidos) + `pc_sprite_map.json`.
   - Directorio destino: `<rutaRaiz>\BepInEx`.
   - Limpieza previa: se reemplaza **entera** `<rutaRaiz>\BepInEx\Translation\es\Texture`. `Translation\es\Texture_Dump\` es una ruta hermana y no se ve afectada. **Se elimina la regla antigua** de limpiar `Translation\es\Texture2D` (ruta de la era XUnity).
 
-### 1.3 Descarga para Servidores Asiáticos (KR, TW, CN)
+### 1.3 Descarga y Conversión para Servidores Asiáticos (KR, TW, CN)
 
-Para los servidores KR, TW y CN con idioma de traducción inglés (`"en"`):
-1. Se realiza una petición GET al endpoint zipball del repositorio `JayJay34/P5XTranslate`.
-2. El archivo ZIP descargado contiene la estructura interna `JayJay34-P5XTranslate-<hash>/<ServidorTag>/...` (donde `<ServidorTag>` es `"KR"`, `"TW"` o `"CN"`).
-3. Se filtran únicamente las entradas de la subcarpeta que coinciden con `/<ServidorTag>/`, se recorta dicho prefijo y se extraen los archivos en:
-   `<rutaRaiz>\BepInEx\Translation\en\Text`
-4. Limpieza previa: Se elimina `<rutaRaiz>\BepInEx\Translation\en\Text`.
+Para los servidores KR, TW y CN los textos en inglés provienen de `JayJay34/P5XTranslate` (formato XUnity.AutoTranslator `.txt`) y se convierten nativamente al formato `.json` de P5XTES.FastTranslator.
+
+**Disponibilidad**: la descarga y conversión solo está habilitada cuando el servidor es `KR`, `TW` o `CN` **y** `idioma_traduccion == "en"`. Con cualquier otro idioma (`es`, `fr`, `pt`/`br`, `it` u `off`) no se consulta el commit ni se descarga nada: la comprobación devuelve Textos como `No disponible`, la tarjeta TEXTOS muestra el botón deshabilitado y una nota indica que los textos para KR/TW/CN solo están disponibles seleccionando Inglés (EN) en Ajustes → Idioma de traducción. La instalación también se rechaza en el backend si no se cumple la condición.
+
+1. **Versión disponible**: se consulta el último commit que tocó la carpeta del servidor (`path={SRV}` con `{SRV}` = `KR`, `TW` o `CN`) y se obtiene su SHA y su fecha. La UI muestra el SHA corto (`sha[..7]`) y la fecha (`YYYY-MM-DD`) como versión disponible de Textos; el SHA completo de 40 caracteres se persiste en `text_sha_kr` / `text_sha_tw` / `text_sha_cn`.
+2. **Descarga**: se descarga el ZIP de la rama `main` (`https://github.com/JayJay34/P5XTranslate/archive/refs/heads/main.zip`). Su estructura interna es `P5XTranslate-main/<SERVIDOR>/...`.
+3. **Lectura de fuentes**: se recogen todos los archivos `.txt` (recursivamente) contenidos en `P5XTranslate-main/<SERVIDOR>/` (`KR/`, `TW/` o `CN/`); se descartan el resto de entradas del ZIP.
+4. **Conversor nativo (`src-tauri/src/translator_converter.rs`)**: procesa cada `.txt` con estas reglas:
+   - Ignora líneas vacías y comentarios que empiezan por `//` (tras espacios iniciales). También elimina un BOM UTF-8 inicial si existe.
+   - Divide cada línea por el primer `=` no escapado (`\=` no cuenta como separador).
+   - Desescapa las secuencias `\n`, `\r`, `\=` y `\\` tanto en la clave como en el valor; cualquier otro escape (por ejemplo `\s` o `\d` de una regex) se conserva literal.
+   - Clasifica como regex las entradas cuya clave (ya desescapada) empieza por `r:` o `sr:`: quita ese prefijo y las comillas envolventes `"..."` si existen, y guarda el patrón y el reemplazo como `{"p": "<patrón>", "r": "<reemplazo>"}` en `regex_en.json` (array JSON).
+   - El resto de pares clave-valor se guarda como diccionario `{"original": "traducción"}` en `traducciones_en.json`.
+   - Ambos archivos se escriben en `<rutaRaiz>\BepInEx\Translation\en\Text\` con codificación UTF-8 sin BOM.
+5. **Protagonista en inglés**: si existe `<rutaRaiz>\BepInEx\Translation\en\Text\protagonista_en.json` antes de reemplazar la carpeta, se conserva y se restaura tras la conversión.
+6. **Limpieza previa**: se reemplaza por completo `<rutaRaiz>\BepInEx\Translation\en\Text` (sin archivos obsoletos) por los JSON generados y el `protagonista_en.json` preservado.
+7. **Idioma de FastTranslator**: tras instalar los textos en KR/TW/CN, si `TargetLanguage` en `BepInEx\config\com.darkusze.p5xtes.fasttranslator.cfg` estaba en `es`, se cambia automáticamente a `en` (y se sincroniza `idioma_traduccion = en` en `config_P5XTES.ini`).
 
 ---
 
@@ -70,7 +85,9 @@ La configuración persistente se almacena en la carpeta del usuario:
 - `ocultar_id`: Estado del checkbox "Ocultar ID en la interfaz del juego" (`"1"`/`"0"`; fuente de verdad complementaria a la existencia de `P5XProfileIDHider.dll`, ver §4.2).
 - `servidor`: Servidor seleccionado (`"Global"`, `"SEA"`, `"KR"`, `"TW"`, `"CN"`, `"JP"`).
 
-**Clave eliminada**: `tl_lang` (idioma objetivo de XUnity AutoTranslator). El idioma de destino es fijo `es` (`TargetLanguage` del plugin y carpetas `Translation\es\…`); todo el gating de UI que dependía de `tl_lang` desaparece en el port.
+- `idioma_traduccion`: Idioma de traducción de FastTranslator (`"es"`, `"en"`, `"fr"`, `"br"`, `"it"`, `"off"`). Determina la disponibilidad de paquetes: Global/SEA/JP requieren `"es"` para Textos y Texturas; KR/TW/CN requieren `"en"` para Textos (P5XTranslate).
+
+**Clave eliminada**: `tl_lang` (idioma objetivo de XUnity AutoTranslator). El gating de UI basado en `tl_lang` desaparece en el port; en su lugar se aplica la regla de disponibilidad por `idioma_traduccion` descrita en §1.2, §1.3 y §9.
 
 #### Archivo local en la carpeta del juego:
 - **Ruta**: `<rutaRaiz>\p5xtes_version.txt`
@@ -101,6 +118,7 @@ Para determinar la versión instalada de un componente:
   - Devuelve `true` si `vRemota > vLocal` mediante `Version.TryParse` o comparación lexicográfica.
 - **Servidores Asiáticos (KR, TW, CN)**:
   - Comparan la versión contra los primeros 7 caracteres (`sha[..7]`) del hash obtenido vía la API de GitHub Commits de `JayJay34/P5XTranslate`. Se guarda el hash completo de 40 caracteres en `text_sha_<servidor>`.
+  - La UI acompaña el `sha7` con la fecha corta (`YYYY-MM-DD`) del último commit de la carpeta del servidor.
 
 ---
 
@@ -272,7 +290,7 @@ Cuando el usuario pulsa **INICIAR JUEGO**:
 
 ## 7. Diferencias en la Build Linux (`P5XTES Patcher 2.0.0 Linux`)
 
-Existe una variante del proyecto destinada exclusivamente a **Linux / Steam Deck** (`net8.0`, `RuntimeIdentifier: linux-x64`, `SelfContained: true`, `PublishSingleFile: true`). La lógica de negocio (endpoints, versiones, nombre, Ocultar ID, gestor de mods) es idéntica; lo que cambia es lo siguiente:
+Existe una variante del proyecto destinada exclusivamente a **Linux / Steam Deck** (`net8.0`, `RuntimeIdentifier: linux-x64`, `SelfContained: true`, `PublishSingleFile: true`). La lógica de trabajo (endpoints, versiones, nombre, Ocultar ID, gestor de mods) es idéntica; lo que cambia es lo siguiente:
 
 ### 7.1 Rutas de Steam y Configuración
 
@@ -356,6 +374,7 @@ Instalar y actualizar son **el mismo flujo** (idempotente), según la sección 4
 2. **Limpiar restos de XUnity** (sección 8), solo si existen.
 3. **Copiar los binarios** a `BepInEx\plugins\`: `P5XTES.FastTranslator.dll` **y** `YamlDotNet.dll` (ambos obligatorios en PC). Copiar a nombre temporal y renombrar para evitar archivos a medias.
 4. **Textos (`TEXTO`)**: reemplazar **entera** `Translation\es\Text\` (borrar todo y extraer los 3 JSON del paquete). Regenerar `protagonista_es.json` desde `prota_nombre`/`prota_apellido` (§3.3) si procede.
+   En KR/TW/CN se instalan los textos en inglés convertidos de `.txt` a `.json` según §1.3 (incluida la preservación de `protagonista_en.json` y el cambio automático `TargetLanguage: es → en`).
 5. **Texturas (`TEXTURA`)**: reemplazar **entera** `Translation\es\Texture\` (borrar todo y extraer PNG + `pc_sprite_map.json`).
 6. **Preservar** (no borrar nunca durante una instalación/actualización):
 
@@ -376,3 +395,35 @@ Instalar y actualizar son **el mismo flujo** (idempotente), según la sección 4
 - Limpieza de `Translation\es\Texture2D\` (ruta de la era XUnity).
 - `AsegurarRutasLinux` / `AplicarRutasLinux` (fix `\` → `/` del INI de XUnity en Linux, §7.3): no hay INI que corregir.
 - Re-aplicación de "Ocultar ID" tras instalar `TEXTO` (§4.2): el estado vive en `plugins\` y sobrevive a las reinstalaciones.
+
+---
+
+## 10. Interfaz Bilingüe de Usuario (ES / EN)
+
+La interfaz del patcher está internacionalizada en **inglés** (idioma principal por defecto en sistemas no españoles) y **español** (segundo idioma seleccionable), con cambio inmediato sin reiniciar la aplicación.
+
+### 10.1 Arquitectura de i18n
+
+- **Diccionarios tipados**: `src/i18n/es.ts` es la fuente de verdad de las claves (`TranslationKey = keyof typeof es`); `src/i18n/en.ts` implementa exactamente el mismo conjunto de claves mediante `Record<TranslationKey, string>`, de modo que cualquier clave ausente o sobrante es un error de compilación. Los textos admiten interpolación con marcadores `{nombre}`.
+- **Contexto y hook**: `src/i18n/useI18n.tsx` expone `I18nProvider` y `useI18n()`, que devuelve `{ lang, setLang, t }`. `I18nProvider` envuelve la aplicación en `src/main.tsx`.
+- **Selector de idioma**: componente `src/components/LanguageSwitch.tsx` con dos variantes:
+  - Completa (`ES` / `EN` con nombre del idioma) en **Ajustes → Idioma de la interfaz**.
+  - Compacta (`ES | EN`) en la parte inferior del **Sidebar**.
+- **Cobertura**: Sidebar, Inicio/Parches, Ajustes, Gestor de mods, Comunidad / Steam Deck, aviso de actualización (`UpdateNotice`), modales de confirmación/información, toasts, chips de estado, etiquetas ARIA y descripciones de repositorios.
+- **Textos de KR/TW/CN**: Inicio y Ajustes indican mediante claves i18n que los textos en inglés provienen de `JayJay34/P5XTranslate`, que se convierten de `.txt` (XUnity) a `.json` (FastTranslator) y que solo están disponibles con Inglés (EN) seleccionado en Ajustes → Idioma de traducción; en caso contrario la tarjeta TEXTOS muestra estado No disponible, botón deshabilitado y la nota correspondiente.
+- **Paquetes oficiales de Global/SEA/JP**: Inicio y Ajustes indican mediante claves i18n (`home.globalNoteEsOnly` y `settings.translationLang.hintEsOnly`) que Textos y Texturas oficiales están en español y solo están disponibles con Español (ES) seleccionado; en otro caso ambas tarjetas muestran estado No disponible, botón deshabilitado y la nota correspondiente. El Traductor (CORE) permanece disponible siempre.
+
+### 10.2 Detección y persistencia
+
+1. En el primer arranque, si no existe preferencia guardada, se detecta el idioma del navegador/sistema con `navigator.language.startsWith("es") ? "es" : "en"`.
+2. Al cambiar el idioma (o al inicializar), la preferencia se persiste en `localStorage` bajo la clave `p5xtes_ui_lang` (`"es"` o `"en"`).
+3. En arranques posteriores se prioriza el valor válido de `p5xtes_ui_lang` sobre la detección del navegador.
+4. `document.documentElement.lang` se actualiza dinámicamente al idioma activo.
+
+La preferencia de idioma de la interfaz vive en el cliente (`localStorage`) y es independiente de `idioma_traduccion` (§2.1, `TargetLanguage` de FastTranslator), que sí se persiste en la configuración del backend.
+
+### 10.3 Alcance de la traducción
+
+- Todo texto visible y accesible de la UI se sirve desde `es.ts` / `en.ts`; los componentes no contienen cadenas de interfaz hardcodeadas salvo nombres propios, rutas, versiones y comandos técnicos.
+- Los mensajes de error del backend se normalizan en `mensajeError(error, fallback)` usando el texto traducido `common.operationFailed` cuando el error no aporta un mensaje propio.
+- El formato de hora de la última comprobación (`Última comprobación` / `Last checked`) usa la configuración regional correspondiente (`es-ES` / `en-US`).

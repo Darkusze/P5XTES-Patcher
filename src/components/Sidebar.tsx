@@ -5,14 +5,17 @@
 import { useState } from "react";
 import type { PageId } from "../App";
 import { backend, mensajeError, type ServerId } from "../lib/backend";
+import { useAppVersion } from "../lib/appVersion";
+import { useI18n, type TranslationKey } from "../i18n/useI18n";
 import { IconChip, IconDeck, IconFolder, IconHome, IconSliders } from "./icons";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { Button, useToast } from "./ui";
 
-const NAV: Array<{ id: PageId; label: string; icon: typeof IconHome }> = [
-  { id: "inicio", label: "Inicio", icon: IconHome },
-  { id: "mods", label: "Gestor de mods", icon: IconChip },
-  { id: "ajustes", label: "Ajustes", icon: IconSliders },
-  { id: "comunidad", label: "Comunidad / Steam Deck", icon: IconDeck },
+const NAV: Array<{ id: PageId; labelKey: TranslationKey; icon: typeof IconHome }> = [
+  { id: "inicio", labelKey: "nav.home", icon: IconHome },
+  { id: "mods", labelKey: "nav.mods", icon: IconChip },
+  { id: "ajustes", labelKey: "nav.settings", icon: IconSliders },
+  { id: "comunidad", labelKey: "nav.community", icon: IconDeck },
 ];
 
 export function Sidebar({
@@ -26,20 +29,22 @@ export function Sidebar({
   rutaValida: boolean;
   servidor: ServerId;
 }) {
+  const { t } = useI18n();
   const toast = useToast();
+  const version = useAppVersion();
   const [lanzando, setLanzando] = useState(false);
 
   async function lanzarJuego() {
     if (!rutaValida) {
-      toast("Configura una ruta de juego válida en Ajustes.", "error");
+      toast(t("common.needValidPath"), "error");
       return;
     }
     setLanzando(true);
     try {
       const descripcion = await backend.lanzarJuego(servidor);
-      toast(`Juego iniciado: ${descripcion}`, "exito");
+      toast(t("sidebar.gameStarted", { desc: descripcion }), "exito");
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     } finally {
       setLanzando(false);
     }
@@ -47,17 +52,17 @@ export function Sidebar({
 
   return (
     <aside className="flex h-full w-[236px] shrink-0 flex-col border-r border-ink-700 bg-ink-900 p-5">
-      <a href="#inicio" className="flex items-center gap-3" aria-label="P5XTES Patcher, ir al inicio">
+      <a href="#inicio" className="flex items-center gap-3" aria-label={t("sidebar.brandAria")}>
         <span className="slab cut-xs bg-blood px-2.5 py-1.5">
           <span className="unslab display text-2xl leading-none text-white">P5X</span>
         </span>
         <span className="leading-tight">
           <span className="display block text-lg text-bone">TES PATCHER</span>
-          <span className="block text-xs text-smoke">v4.0.0</span>
+          <span className="block text-xs text-smoke">v{version}</span>
         </span>
       </a>
 
-      <nav aria-label="Navegación principal" className="mt-8">
+      <nav aria-label={t("sidebar.navAria")} className="mt-8">
         <ul className="flex flex-col gap-1.5">
           {NAV.map((item) => {
             const activo = page === item.id;
@@ -75,7 +80,7 @@ export function Sidebar({
                 >
                   <span className="unslab flex items-center gap-3">
                     <Icon className="h-5 w-5 shrink-0" />
-                    {item.label}
+                    {t(item.labelKey)}
                   </span>
                 </a>
               </li>
@@ -85,10 +90,12 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto flex flex-col gap-4">
+        <LanguageSwitch variant="compact" />
+
         <a
           href="#ajustes"
           className="cut-xs bg-ink-800 p-px transition-colors duration-150 hover:bg-ink-600"
-          title="Abrir Ajustes"
+          title={t("sidebar.openSettings")}
         >
           <span className="cut-xs flex items-center gap-3 bg-ink-850 px-3.5 py-3">
             <IconFolder className="h-5 w-5 shrink-0 text-smoke" />
@@ -98,7 +105,7 @@ export function Sidebar({
                   aria-hidden="true"
                   className={`h-2 w-2 ${rutaValida ? "bg-gold" : "bg-blood"}`}
                 />
-                {rutaValida ? "Ruta válida" : "Ruta no válida"}
+                {rutaValida ? t("sidebar.validPath") : t("sidebar.invalidPath")}
               </span>
               <span className="block truncate text-xs text-smoke">{rutaJuego}</span>
             </span>
@@ -111,7 +118,7 @@ export function Sidebar({
           onClick={() => void lanzarJuego()}
           disabled={lanzando}
         >
-          {lanzando ? "Iniciando…" : "Iniciar juego"}
+          {lanzando ? t("sidebar.launching") : t("sidebar.launch")}
         </Button>
       </div>
     </aside>

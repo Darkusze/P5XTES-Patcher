@@ -1,6 +1,6 @@
 [package]
 name = "p5xtes-patcher"
-version = "4.0.0"
+version = "4.1.0"
 description = "P5XTES Patcher: instalador de traducciones y gestor de mods para Persona 5 X (PC)"
 authors = ["P5XTES"]
 edition = "2021"

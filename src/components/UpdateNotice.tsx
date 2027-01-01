@@ -3,10 +3,12 @@
 
 import { useEffect, useState } from "react";
 import { backend, mensajeError, type ActualizacionPatcher } from "../lib/backend";
+import { useI18n } from "../i18n/useI18n";
 import { IconDownload, IconX } from "./icons";
 import { Button, Cut, IconButton, useToast } from "./ui";
 
 export function UpdateNotice() {
+  const { t } = useI18n();
   const toast = useToast();
   const [actualizacion, setActualizacion] = useState<ActualizacionPatcher | null>(null);
   const [descartada, setDescartada] = useState(false);
@@ -29,7 +31,7 @@ export function UpdateNotice() {
     try {
       await backend.abrirUrl(actualizacion.url);
     } catch (error) {
-      toast(mensajeError(error), "error");
+      toast(mensajeError(error, t("common.operationFailed")), "error");
     }
   }
 
@@ -40,7 +42,7 @@ export function UpdateNotice() {
 
   return (
     <aside
-      aria-label="Actualización del patcher disponible"
+      aria-label={t("updateNotice.aria")}
       className="fixed right-5 top-5 z-40 w-[min(430px,calc(100vw-2.5rem))]"
     >
       <Cut edge="bg-gold" className="shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
@@ -48,12 +50,16 @@ export function UpdateNotice() {
           <IconDownload className="h-5 w-5 shrink-0 text-gold" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-bone">P5XTES Patcher {version}</p>
-            <p className="text-xs text-smoke">Hay una nueva versión disponible.</p>
+            <p className="text-xs text-smoke">{t("updateNotice.message")}</p>
           </div>
           <Button variant="gold" onClick={() => void descargar()} className="shrink-0 px-3 py-1.5">
-            Descargar
+            {t("updateNotice.download")}
           </Button>
-          <IconButton label="Descartar aviso" onClick={() => setDescartada(true)} className="shrink-0">
+          <IconButton
+            label={t("updateNotice.dismiss")}
+            onClick={() => setDescartada(true)}
+            className="shrink-0"
+          >
             <IconX className="h-4 w-4" />
           </IconButton>
         </div>

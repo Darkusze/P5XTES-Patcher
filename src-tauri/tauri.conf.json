@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "P5XTES Patcher",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "identifier": "com.darkusze.p5xtespatcher",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -14,9 +14,9 @@
       {
         "title": "P5XTES Patcher",
         "width": 1200,
-        "height": 760,
+        "height": 730,
         "minWidth": 960,
-        "minHeight": 640,
+        "minHeight": 710,
         "center": true
       }
     ],
