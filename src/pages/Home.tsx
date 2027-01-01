@@ -14,9 +14,11 @@ import {
   mensajeError,
   type ComponenteId,
   type EstadoComponente,
+  type IdiomaTraduccion,
   type Progreso,
   type ResultadoComprobacion,
 } from "../lib/backend";
+import { useI18n, type UiLang } from "../i18n/useI18n";
 import { IconAlert, IconDownload, IconRefresh } from "../components/icons";
 import {
   Button,
@@ -39,9 +41,10 @@ function ServidorSelector({
   server: ServerId;
   setServer: (s: ServerId) => void;
 }) {
+  const { t } = useI18n();
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="text-xs font-semibold text-smoke">Servidor</legend>
+      <legend className="text-xs font-semibold text-smoke">{t("home.server")}</legend>
       <div className="flex flex-wrap gap-1">
         {SERVIDORES.map((s) => (
           <label
@@ -104,6 +107,7 @@ function TarjetaComponente({
   checking,
   onInstalar,
 }: TarjetaProps) {
+  const { t } = useI18n();
   const activa =
     progreso?.etapa === "descargando" || progreso?.etapa === "extrayendo";
   const completada = progreso?.etapa === "completado";
@@ -116,17 +120,17 @@ function TarjetaComponente({
 
   const ctaLabel = activa
     ? progreso?.etapa === "extrayendo"
-      ? "Extrayendo"
-      : "Descargando"
+      ? t("home.extracting")
+      : t("home.downloading")
     : instalada === "instalado-sin-version"
-      ? "Reinstalar"
+      ? t("home.reinstall")
       : estado === "no-instalado"
-        ? `Instalar ${disponible}`
+        ? t("home.installVersion", { version: disponible })
         : estado === "actualizacion"
-          ? `Actualizar a ${disponible}`
+          ? t("home.updateTo", { version: disponible })
           : estado === "no-disponible"
-            ? "Instalar"
-            : "Reinstalar";
+            ? t("home.install")
+            : t("home.reinstall");
 
   const ctaDeshabilitado =
     activa || checking || estado === "no-disponible" || !disponible;
@@ -144,27 +148,31 @@ function TarjetaComponente({
       className={`flex transition-colors duration-150 ${grande ? "" : "min-h-0"}`}
     >
       <div
-        className={`cut flex h-full w-full flex-col gap-4 overflow-hidden bg-ink-850 ${grande ? "p-6" : "p-4"}`}
+        className={`cut flex h-full w-full flex-col overflow-hidden bg-ink-850 ${
+          grande ? "gap-4 p-6" : "gap-2.5 p-3"
+        }`}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 className={`display text-bone ${grande ? "text-3xl" : "text-2xl"}`}>
               {titulo}
             </h2>
-            <p className="mt-1 text-sm text-smoke">{subtitulo}</p>
+            <p className={`text-smoke ${grande ? "mt-1 text-sm" : "mt-0.5 text-xs leading-snug"}`}>
+              {subtitulo}
+            </p>
           </div>
           <Chip estado={chipEstado} />
         </div>
 
         {extra}
 
-        <MetaGrid filas={filas} />
+        <MetaGrid filas={filas} className={grande ? "" : "gap-y-1 text-xs"} />
 
-        <div className={`mt-auto flex flex-col gap-4 ${grande ? "" : ""}`}>
+        <div className={`mt-auto flex flex-col ${grande ? "gap-4" : "gap-2"}`}>
           <Progress
             valor={valor}
             activa={activa}
-            label={`Progreso de descarga de ${titulo}`}
+            label={t("home.progressLabel", { title: titulo })}
           />
           {grande ? (
             <div className="flex items-end justify-between gap-4">
@@ -200,24 +208,25 @@ function AlertaConexion({
   onReintentar: () => void;
   onCerrar: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <Cut edge="bg-blood" className="mb-5 shrink-0">
       <div className="cut flex items-center gap-3 bg-ink-850 px-4 py-3">
         <IconAlert className="h-5 w-5 shrink-0 text-blood" />
         <p className="flex-1 text-sm text-bone">{mensaje}</p>
         <Button variant="outline" onClick={onReintentar}>
-          Reintentar
+          {t("common.retry")}
         </Button>
         <Button variant="ghost" onClick={onCerrar}>
-          Descartar
+          {t("common.discard")}
         </Button>
       </div>
     </Cut>
   );
 }
 
-function horaActual() {
-  return new Date().toLocaleTimeString("es-ES", {
+function formatearHora(ms: number, lang: UiLang) {
+  return new Date(ms).toLocaleTimeString(lang === "es" ? "es-ES" : "en-US", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -250,17 +259,29 @@ export function Home({
   setServer,
   prota,
   rutaValida,
+  idiomaTraduccion,
+  onRefrescarEstado,
 }: {
   server: ServerId;
   setServer: (s: ServerId) => void;
   prota: { nombre: string; apellido: string };
   rutaValida: boolean;
+  idiomaTraduccion: IdiomaTraduccion;
+  onRefrescarEstado?: () => Promise<void> | void;
 }) {
+  const { t, lang } = useI18n();
   const toast = useToast();
+  const esAsiatico = SERVIDORES_ASIATICOS.includes(server);
+  const esOficialEs = server === "Global" || server === "SEA" || server === "JP";
+  const paquetesEsNoDisponibles = esOficialEs && idiomaTraduccion !== "es";
+  const textosNoDisponiblesPorIdioma = esAsiatico
+    ? idiomaTraduccion !== "en"
+    : paquetesEsNoDisponibles;
+  const texturasNoDisponiblesPorIdioma = paquetesEsNoDisponibles;
   const [comprobacion, setComprobacion] = useState<ResultadoComprobacion | null>(null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [ultima, setUltima] = useState<string | null>(null);
+  const [ultima, setUltima] = useState<number | null>(null);
   const [modal, setModal] = useState(false);
   const [progresos, setProgresos] = useState<Partial<Record<ComponenteId, ProgresoVista>>>({});
   const vivo = useRef(true);
@@ -296,12 +317,12 @@ export function Home({
       const resultado = await backend.comprobarVersiones(server);
       if (!vivo.current) return;
       setComprobacion(resultado);
-      setUltima(horaActual());
+      setUltima(Date.now());
       // Los estados reales ya reflejan lo instalado: descarta los progresos
       // terminados de una instalación anterior (conserva los activos).
       setProgresos(sinProgresosTerminados);
     } catch (e) {
-      if (vivo.current) setError(mensajeError(e));
+      if (vivo.current) setError(mensajeError(e, t("common.operationFailed")));
     } finally {
       if (vivo.current) setChecking(false);
     }
@@ -309,13 +330,14 @@ export function Home({
 
   useEffect(() => {
     void comprobar();
-    // La comprobación depende del servidor y de que la ruta sea válida.
+    // La comprobación depende del servidor, del idioma de traducción y de que
+    // la ruta sea válida.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server, rutaValida]);
+  }, [server, rutaValida, idiomaTraduccion]);
 
   async function instalar(componente: ComponenteId, titulo: string) {
     if (!rutaValida) {
-      toast("Configura una ruta de juego válida en Ajustes.", "error");
+      toast(t("common.needValidPath"), "error");
       return;
     }
     setProgresos((prev) => ({
@@ -324,14 +346,20 @@ export function Home({
     }));
     try {
       const version = await backend.instalarComponente(componente, server);
-      toast(`${titulo} ${version}: instalación completada`, "exito");
+      toast(
+        componente === "textos" && esAsiatico
+          ? t("home.installDoneAsian", { version })
+          : t("home.installDone", { title: titulo, version }),
+        "exito",
+      );
+      if (componente === "textos" && esAsiatico) await onRefrescarEstado?.();
       await comprobar();
     } catch (e) {
       setProgresos((prev) => ({
         ...prev,
         [componente]: { progreso: null, etapa: "error" },
       }));
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     }
   }
 
@@ -339,28 +367,29 @@ export function Home({
     setModal(false);
     try {
       await backend.desinstalarTodo();
-      toast("Desinstalación completada. El juego volvió a su estado original.", "exito");
+      toast(t("home.uninstallDone"), "exito");
       await comprobar();
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     }
   }
 
   const protaPersonalizada =
     prota.nombre !== PROTA_DEFECTO.nombre || prota.apellido !== PROTA_DEFECTO.apellido;
-  const esAsiatico = SERVIDORES_ASIATICOS.includes(server);
   const local = comprobacion?.local;
   const estados = comprobacion?.estados;
   const traductor = comprobacion?.traductor;
   const textos = comprobacion?.textos;
   const texturas = comprobacion?.texturas;
 
-  const disponibleTextos = textos?.version ?? "";
-  const disponibleTexturas = texturas?.version ?? "";
+  const disponibleTextos = textosNoDisponiblesPorIdioma ? "" : (textos?.version ?? "");
+  const disponibleTexturas = texturasNoDisponiblesPorIdioma
+    ? ""
+    : (texturas?.version ?? "");
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHead titulo="Parches">
+      <PageHead titulo={t("home.title")}>
         <ServidorSelector server={server} setServer={setServer} />
       </PageHead>
 
@@ -374,8 +403,8 @@ export function Home({
 
       <div className="grid min-h-0 flex-1 grid-cols-[1.35fr_1fr] gap-5">
         <TarjetaComponente
-          titulo="Traductor"
-          subtitulo="P5XTES.FastTranslator (CORE)"
+          titulo={t("home.traductorTitle")}
+          subtitulo={t("home.traductorSubtitle")}
           estado={estados?.traductor ?? "no-disponible"}
           instalada={local?.traductor ?? ""}
           disponible={traductor?.version ?? ""}
@@ -383,47 +412,71 @@ export function Home({
           focal
           grande
           checking={checking}
-          onInstalar={() => void instalar("traductor", "Traductor")}
+          onInstalar={() => void instalar("traductor", t("home.traductorTitle"))}
           filas={[
-            { k: "Motor", v: `FastTranslator ${versionVisible(local?.traductor)}` },
-            { k: "Entorno", v: "BepInEx 6 (IL2CPP)" },
-            { k: "Instalada", v: versionVisible(local?.traductor) },
-            { k: "Disponible", v: traductor?.version || "—" },
+            { k: t("common.engine"), v: `FastTranslator ${versionVisible(local?.traductor)}` },
+            { k: t("common.environment"), v: "BepInEx 6 (IL2CPP)" },
+            { k: t("common.installed"), v: versionVisible(local?.traductor) },
+            { k: t("common.available"), v: traductor?.version || "—" },
           ]}
-          nota="El motor y sus binarios llegan en el paquete CORE del repositorio Darkusze/P5XTES, junto con BepInEx y el runtime de .NET."
+          nota={t("home.traductorNote")}
         />
 
-        <div className="grid min-h-0 grid-rows-2 gap-5">
+        <div className="grid min-h-0 grid-rows-2 gap-4">
           <TarjetaComponente
             key={`textos-${server}`}
-            titulo="Textos"
-            subtitulo={esAsiatico ? "Textos en inglés (P5XTranslate)" : "Paquete de idioma español"}
-            estado={estados?.textos ?? "no-disponible"}
+            titulo={t("home.textosTitle")}
+            subtitulo={
+              esAsiatico
+                ? t("home.textosSubtitleAsian")
+                : t("home.textosSubtitleSpanish")
+            }
+            estado={
+              textosNoDisponiblesPorIdioma
+                ? "no-disponible"
+                : (estados?.textos ?? "no-disponible")
+            }
             instalada={local?.textos ?? ""}
             disponible={disponibleTextos}
             progreso={progresos.textos ?? null}
             checking={checking}
-            onInstalar={() => void instalar("textos", "Textos")}
+            onInstalar={() => void instalar("textos", t("home.textosTitle"))}
             filas={[
-              { k: "Instalada", v: versionVisible(local?.textos) },
+              { k: t("common.installed"), v: versionVisible(local?.textos) },
               {
-                k: esAsiatico ? "Commit" : "Disponible",
+                k: esAsiatico ? t("common.commit") : t("common.available"),
                 v: disponibleTextos
                   ? esAsiatico
-                    ? `${disponibleTextos} (sha7)`
+                    ? `${disponibleTextos} (sha7)${
+                        textos?.fecha ? ` · ${textos.fecha}` : ""
+                      }`
                     : disponibleTextos
                   : "—",
               },
+              ...(esAsiatico
+                ? [{ k: t("common.content"), v: t("home.textosContentAsian") }]
+                : []),
             ]}
             extra={
-              esAsiatico ? null : (
-                <p className="text-xs leading-relaxed text-smoke">
-                  Protagonista: <span className="font-semibold text-bone">
+              esAsiatico ? (
+                <p className="line-clamp-2 text-[11px] leading-snug text-smoke">
+                  {textosNoDisponiblesPorIdioma
+                    ? t("home.textosNoteAsianUnavailable")
+                    : t("home.textosNoteAsian")}
+                </p>
+              ) : paquetesEsNoDisponibles ? (
+                <p className="line-clamp-2 text-[11px] leading-snug text-smoke">
+                  {t("home.globalNoteEsOnly")}
+                </p>
+              ) : (
+                <p className="text-[11px] leading-snug text-smoke">
+                  {t("home.protagonistLabel")}{" "}
+                  <span className="font-semibold text-bone">
                     {prota.nombre} {prota.apellido}
                   </span>
                   {protaPersonalizada
-                    ? " (su diccionario se regenera al instalar)"
-                    : " (valores por defecto)"}
+                    ? t("home.protagonistCustom")
+                    : t("home.protagonistDefault")}
                 </p>
               )
             }
@@ -431,19 +484,30 @@ export function Home({
 
           <TarjetaComponente
             key={`texturas-${server}`}
-            titulo="Texturas"
-            subtitulo="Traducción de imágenes y atlas"
-            estado={estados?.texturas ?? "no-disponible"}
+            titulo={t("home.texturasTitle")}
+            subtitulo={t("home.texturasSubtitle")}
+            estado={
+              texturasNoDisponiblesPorIdioma
+                ? "no-disponible"
+                : (estados?.texturas ?? "no-disponible")
+            }
             instalada={local?.texturas ?? ""}
             disponible={disponibleTexturas}
             progreso={progresos.texturas ?? null}
             checking={checking}
-            onInstalar={() => void instalar("texturas", "Texturas")}
+            onInstalar={() => void instalar("texturas", t("home.texturasTitle"))}
             filas={[
-              { k: "Instalada", v: versionVisible(local?.texturas) },
-              { k: "Disponible", v: disponibleTexturas || "—" },
-              { k: "Contenido", v: "PNG + pc_sprite_map.json" },
+              { k: t("common.installed"), v: versionVisible(local?.texturas) },
+              { k: t("common.available"), v: disponibleTexturas || "—" },
+              { k: t("common.content"), v: "PNG + pc_sprite_map.json" },
             ]}
+            extra={
+              texturasNoDisponiblesPorIdioma ? (
+                <p className="line-clamp-2 text-[11px] leading-snug text-smoke">
+                  {t("home.globalNoteEsOnly")}
+                </p>
+              ) : undefined
+            }
           />
         </div>
       </div>
@@ -451,10 +515,10 @@ export function Home({
       <footer className="flex flex-wrap items-center justify-between gap-3 pt-5">
         <p className="text-xs text-smoke">
           {checking
-            ? "Comprobando versiones…"
-            : ultima
-              ? `Última comprobación: hoy a las ${ultima}`
-              : "Sin comprobación"}
+            ? t("home.checking")
+            : ultima !== null
+              ? t("home.lastCheck", { time: formatearHora(ultima, lang) })
+              : t("home.noCheck")}
         </p>
         <div className="mr-2 flex items-stretch gap-3">
           <Button
@@ -464,35 +528,42 @@ export function Home({
             className="min-h-10"
           >
             <IconRefresh className="h-4 w-4" />
-            Comprobar actualizaciones
+            {t("home.checkUpdates")}
           </Button>
           <Button
             variant="danger"
             onClick={() => setModal(true)}
             className="h-full min-h-10 justify-center px-5"
           >
-            Desinstalar todo
+            {t("home.uninstallAll")}
           </Button>
         </div>
       </footer>
 
       <ConfirmModal
         abierto={modal}
-        titulo="Desinstalar todo"
+        titulo={t("home.uninstallAll")}
         peligroso
-        confirmarTexto="Desinstalar todo"
+        confirmarTexto={t("home.uninstallAll")}
         onCerrar={() => setModal(false)}
         onConfirmar={() => void desinstalarTodo()}
         descripcion={
           <>
-            Se elimina la carpeta <span className="font-semibold text-bone">BepInEx</span>{" "}
-            completa, junto con <span className="font-semibold text-bone">dotnet</span>,{" "}
-            <span className="font-semibold text-bone">doorstop_config.ini</span>,{" "}
-            <span className="font-semibold text-bone">winhttp.dll</span>,{" "}
-            <span className="font-semibold text-bone">.doorstop_version</span>,{" "}
-            <span className="font-semibold text-bone">changelog.txt</span> y{" "}
-            <span className="font-semibold text-bone">p5xtes_version.txt</span>.
-            El juego volverá a su estado original.
+            {t("home.uninstallDesc.a")}
+            <span className="font-semibold text-bone">BepInEx</span>
+            {t("home.uninstallDesc.b")}
+            <span className="font-semibold text-bone">dotnet</span>
+            {t("home.uninstallDesc.c")}
+            <span className="font-semibold text-bone">doorstop_config.ini</span>
+            {t("home.uninstallDesc.d")}
+            <span className="font-semibold text-bone">winhttp.dll</span>
+            {t("home.uninstallDesc.e")}
+            <span className="font-semibold text-bone">.doorstop_version</span>
+            {t("home.uninstallDesc.f")}
+            <span className="font-semibold text-bone">changelog.txt</span>
+            {t("home.uninstallDesc.g")}
+            <span className="font-semibold text-bone">p5xtes_version.txt</span>
+            {t("home.uninstallDesc.h")}
           </>
         }
       />

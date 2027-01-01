@@ -2,22 +2,24 @@
 // La ruta del juego es la sección focal porque de ella depende todo.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PROTA_DEFECTO } from "../data/mock";
+import { PROTA_DEFECTO, SERVIDORES_ASIATICOS, type ServerId } from "../data/mock";
 import { backend, mensajeError, type IdiomaTraduccion } from "../lib/backend";
+import { useI18n, type TranslationKey } from "../i18n/useI18n";
 import { IconCheck, IconEyeOff, IconFolder } from "../components/icons";
+import { LanguageSwitch } from "../components/LanguageSwitch";
 import { Button, Cut, PageHead, Toggle, useToast } from "../components/ui";
 
 const IDIOMAS_TRADUCCION: Array<{
   id: IdiomaTraduccion;
   codigo: string;
-  nombre: string;
+  nombreKey: TranslationKey;
 }> = [
-  { id: "es", codigo: "ES", nombre: "Español" },
-  { id: "en", codigo: "EN", nombre: "Inglés" },
-  { id: "fr", codigo: "FR", nombre: "Francés" },
-  { id: "pt", codigo: "BR", nombre: "Portugués" },
-  { id: "it", codigo: "IT", nombre: "Italiano" },
-  { id: "off", codigo: "OFF", nombre: "Desactivado" },
+  { id: "es", codigo: "ES", nombreKey: "settings.translationLang.es" },
+  { id: "en", codigo: "EN", nombreKey: "settings.translationLang.en" },
+  { id: "fr", codigo: "FR", nombreKey: "settings.translationLang.fr" },
+  { id: "pt", codigo: "BR", nombreKey: "settings.translationLang.pt" },
+  { id: "it", codigo: "IT", nombreKey: "settings.translationLang.it" },
+  { id: "off", codigo: "OFF", nombreKey: "settings.translationLang.off" },
 ];
 
 function Seccion({
@@ -49,6 +51,7 @@ export function Settings({
   onCambiarOcultarId,
   idiomaTraduccion,
   onCambiarIdiomaTraduccion,
+  server,
 }: {
   rutaJuego: string;
   rutaValida: boolean;
@@ -59,8 +62,13 @@ export function Settings({
   onCambiarOcultarId: (v: boolean) => Promise<void>;
   idiomaTraduccion: IdiomaTraduccion;
   onCambiarIdiomaTraduccion: (idioma: IdiomaTraduccion) => Promise<void>;
+  server: ServerId;
 }) {
+  const { t } = useI18n();
   const toast = useToast();
+  const esAsiatico = SERVIDORES_ASIATICOS.includes(server);
+  const esOficialEs = server === "Global" || server === "SEA" || server === "JP";
+  const paquetesEsNoDisponibles = esOficialEs && idiomaTraduccion !== "es";
   const [borradorRuta, setBorradorRuta] = useState(rutaJuego);
   const [borradorNombre, setBorradorNombre] = useState(prota.nombre);
   const [borradorApellido, setBorradorApellido] = useState(prota.apellido);
@@ -94,12 +102,13 @@ export function Settings({
     try {
       await onGuardarRuta(ruta);
       setGuardadoRuta(true);
-      toast("Ruta del juego guardada.", "exito");
+      toast(t("settings.gamePath.savedToast"), "exito");
       if (temporizadorRuta.current !== null) window.clearTimeout(temporizadorRuta.current);
       temporizadorRuta.current = window.setTimeout(() => setGuardadoRuta(false), 2200);
     } catch (e) {
-      setErrorRuta(mensajeError(e));
-      toast(mensajeError(e), "error");
+      const mensaje = mensajeError(e, t("common.operationFailed"));
+      setErrorRuta(mensaje);
+      toast(mensaje, "error");
     } finally {
       setGuardandoRuta(false);
     }
@@ -116,8 +125,9 @@ export function Settings({
         await guardarRuta(seleccion);
       }
     } catch (e) {
-      setErrorRuta(mensajeError(e));
-      toast(mensajeError(e), "error");
+      const mensaje = mensajeError(e, t("common.operationFailed"));
+      setErrorRuta(mensaje);
+      toast(mensaje, "error");
     } finally {
       setExaminando(false);
     }
@@ -130,12 +140,12 @@ export function Settings({
       await onCambiarIdiomaTraduccion(idioma);
       toast(
         idioma === "off"
-          ? "FastTranslator se desactivará al reiniciar el juego."
-          : "Idioma de traducción guardado. Se aplicará al reiniciar el juego.",
+          ? t("settings.translationLang.offToast")
+          : t("settings.translationLang.savedToast"),
         "exito",
       );
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     } finally {
       setCambiandoIdioma(false);
     }
@@ -155,11 +165,11 @@ export function Settings({
       setBorradorNombre(nombre);
       setBorradorApellido(apellido);
       setGuardado(true);
-      toast("Nombre del protagonista guardado.", "exito");
+      toast(t("settings.protagonist.savedToast"), "exito");
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
       temporizador.current = window.setTimeout(() => setGuardado(false), 2200);
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     }
   }
 
@@ -167,13 +177,11 @@ export function Settings({
     try {
       await onCambiarOcultarId(v);
       toast(
-        v
-          ? "P5XProfileIDHider se activará al reiniciar el juego."
-          : "P5XProfileIDHider se desactivará al reiniciar el juego.",
+        v ? t("settings.hideId.onToast") : t("settings.hideId.offToast"),
         "exito",
       );
     } catch (e) {
-      toast(mensajeError(e), "error");
+      toast(mensajeError(e, t("common.operationFailed")), "error");
     }
   }
 
@@ -187,14 +195,14 @@ export function Settings({
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHead titulo="Ajustes" />
+      <PageHead titulo={t("settings.title")} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1">
-        <Seccion titulo="Ruta del juego" focal>
+        <Seccion titulo={t("settings.gamePath.title")} focal>
           <div className="flex flex-wrap items-end gap-4">
             <label className="flex min-w-[320px] flex-1 flex-col gap-1.5">
               <span className="text-xs font-semibold text-smoke">
-                Carpeta del cliente PC
+                {t("settings.gamePath.label")}
               </span>
               <span className="cut-xs flex items-center gap-2 bg-ink-900 p-px focus-within:bg-gold">
                 <span className="cut-xs flex w-full items-center gap-2 bg-ink-900 px-3 py-2">
@@ -214,35 +222,35 @@ export function Settings({
               onClick={() => void examinar()}
               disabled={examinando || guardandoRuta}
             >
-              {examinando ? "Abriendo…" : "Examinar"}
+              {examinando ? t("settings.gamePath.browsing") : t("settings.gamePath.browse")}
             </Button>
             <Button onClick={() => void guardarRuta()} disabled={guardandoRuta || examinando}>
-              {guardandoRuta ? "Guardando…" : "Guardar ruta"}
+              {guardandoRuta ? t("settings.gamePath.saving") : t("settings.gamePath.save")}
             </Button>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
             {rutaModificada ? (
               <p className="text-xs font-semibold text-smoke">
-                Pulsa «Guardar ruta» para validar los cambios.
+                {t("settings.gamePath.saveHint")}
               </p>
             ) : rutaValida ? (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-bone">
                 <IconCheck className="h-4 w-4 text-gold" />
-                Ruta válida
+                {t("settings.gamePath.valid")}
               </p>
             ) : (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-blood-bright">
                 <span aria-hidden="true" className="h-2 w-2 bg-blood" />
-                Ruta no válida
+                {t("settings.gamePath.invalid")}
               </p>
             )}
             <p className="text-xs text-smoke">
-              Se busca BepInEx, P5X.exe, UnityPlayer.dll o P5X_Data en la carpeta.
+              {t("settings.gamePath.lookingFor")}
             </p>
             {guardadoRuta && !rutaModificada && (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-gold">
                 <IconCheck className="h-4 w-4" />
-                Guardada
+                {t("settings.gamePath.saved")}
               </p>
             )}
           </div>
@@ -251,24 +259,17 @@ export function Settings({
           )}
         </Seccion>
 
-        <Seccion titulo="Idioma de la interfaz">
-          <div className="flex items-center gap-3">
-            <Button variant="primary" aria-pressed="true" disabled title="Idioma actual">
-              Español
-            </Button>
-            <Button variant="outline" disabled title="Próximamente">
-              English
-            </Button>
-            <span className="cut-xs bg-ink-800 px-2.5 py-1 text-xs font-semibold text-smoke">
-              Próximamente
-            </span>
+        <Seccion titulo={t("settings.interfaceLang.title")}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <LanguageSwitch variant="full" />
+            <p className="text-xs text-smoke">{t("settings.interfaceLang.hint")}</p>
           </div>
         </Seccion>
 
-        <Seccion titulo="Idioma de traducción">
+        <Seccion titulo={t("settings.translationLang.title")}>
           <div
             role="group"
-            aria-label="Idioma de traducción de FastTranslator"
+            aria-label={t("settings.translationLang.groupAria")}
             className="grid grid-cols-2 gap-2 sm:grid-cols-3"
           >
             {IDIOMAS_TRADUCCION.map((idioma) => (
@@ -282,24 +283,36 @@ export function Settings({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="min-w-8 text-xs font-bold tabular-nums">{idioma.codigo}</span>
-                  <span className="truncate">{idioma.nombre}</span>
+                  <span className="truncate">{t(idioma.nombreKey)}</span>
                 </span>
               </Button>
             ))}
           </div>
           <p className="mt-3 max-w-[72ch] text-xs leading-relaxed text-smoke">
             {idiomaTraduccion === "off"
-              ? "FastTranslator quedará desactivado. El juego usará su idioma original al reiniciar."
+              ? t("settings.translationLang.hintOff")
               : idiomaTraduccion === "es"
-                ? "Español usa los paquetes de Textos y Texturas. FastTranslator se activa con TargetLanguage = es."
-                : "FastTranslator traduce automáticamente al idioma elegido. El cambio se aplica al reiniciar el juego."}
+                ? t("settings.translationLang.hintEs")
+                : t("settings.translationLang.hintOther")}
           </p>
+          {esAsiatico && (
+            <p className="mt-2 max-w-[72ch] text-xs leading-relaxed text-smoke">
+              {t("settings.translationLang.hintAsian")}
+            </p>
+          )}
+          {paquetesEsNoDisponibles && (
+            <p className="mt-2 max-w-[72ch] text-xs leading-relaxed text-smoke">
+              {t("settings.translationLang.hintEsOnly")}
+            </p>
+          )}
         </Seccion>
 
-        <Seccion titulo="Nombre del protagonista">
+        <Seccion titulo={t("settings.protagonist.title")}>
           <div className="flex flex-wrap items-end gap-4">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-smoke">Nombre</span>
+              <span className="text-xs font-semibold text-smoke">
+                {t("settings.protagonist.name")}
+              </span>
               <input
                 type="text"
                 value={borradorNombre}
@@ -309,7 +322,9 @@ export function Settings({
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-smoke">Apellido</span>
+              <span className="text-xs font-semibold text-smoke">
+                {t("settings.protagonist.surname")}
+              </span>
               <input
                 type="text"
                 value={borradorApellido}
@@ -319,44 +334,44 @@ export function Settings({
               />
             </label>
             <Button variant="ghost" onClick={restablecer}>
-              Restablecer
+              {t("settings.protagonist.reset")}
             </Button>
-            <Button onClick={() => void guardarNombre()}>Guardar nombre</Button>
+            <Button onClick={() => void guardarNombre()}>
+              {t("settings.protagonist.save")}
+            </Button>
             {guardado && (
               <p className="flex items-center gap-1.5 text-sm font-semibold text-gold">
                 <IconCheck className="h-4 w-4" />
-                Guardado
+                {t("settings.protagonist.saved")}
               </p>
             )}
           </div>
           {errorNombre ? (
             <p className="mt-2 text-xs font-semibold text-blood-bright">
-              El nombre y el apellido son obligatorios (se guardan sin espacios).
+              {t("settings.protagonist.required")}
             </p>
           ) : (
             <p className="mt-2 text-xs text-smoke">
-              Se aplica como diccionario del juego al (re)instalar el paquete de
-              Textos.
+              {t("settings.protagonist.hint")}
             </p>
           )}
         </Seccion>
 
-        <Seccion titulo="Ocultar ID en la interfaz del juego">
+        <Seccion titulo={t("settings.hideId.title")}>
           <div className="flex items-start justify-between gap-6">
             <div className="max-w-[62ch]">
               <p className="flex items-center gap-2 text-sm text-bone">
                 <IconEyeOff className="h-4.5 w-4.5 text-smoke" />
-                {ocultarId ? "Plugin activo" : "Plugin retirado"}
+                {ocultarId ? t("settings.hideId.active") : t("settings.hideId.removed")}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-smoke">
-                Instala o retira el plugin P5XProfileIDHider en
-                BepInEx/plugins. El cambio es efectivo al reiniciar el juego.
+                {t("settings.hideId.desc")}
               </p>
             </div>
             <Toggle
               activo={ocultarId}
               onChange={(v) => void cambiarOcultarId(v)}
-              label="Ocultar ID en la interfaz del juego"
+              label={t("settings.hideId.title")}
             />
           </div>
         </Seccion>

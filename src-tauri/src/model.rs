@@ -12,11 +12,14 @@ pub struct Remoto {
     pub version: Option<String>,
     /// Nombre del paquete origen (release o repositorio).
     pub paquete: Option<String>,
+    /// Fecha corta (YYYY-MM-DD) del ultimo commit (solo KR/TW/CN).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fecha: Option<String>,
 }
 
 impl Remoto {
     pub fn no_disponible() -> Self {
-        Self { version: None, paquete: None }
+        Self { version: None, paquete: None, fecha: None }
     }
 }
 
@@ -74,6 +77,24 @@ pub fn es_servidor_asiatico(servidor: &str) -> bool {
 /// JP no tiene paquete de textos definido en la especificacion.
 pub fn textos_disponibles(servidor: &str) -> bool {
     servidor != "JP"
+}
+
+/// En KR/TW/CN la descarga/conversion de P5XTranslate solo se habilita con
+/// Idioma de traduccion = en (SPEC 1.3).
+pub fn textos_asiaticos_disponibles(idioma_traduccion: &str) -> bool {
+    idioma_traduccion == "en"
+}
+
+/// Servidores cuyos paquetes oficiales de Textos/Texturas son en espanol
+/// (SPEC 1.2).
+pub fn es_servidor_oficial_es(servidor: &str) -> bool {
+    matches!(servidor, "Global" | "SEA" | "JP")
+}
+
+/// Los paquetes oficiales en espanol solo se habilitan con Idioma de
+/// traduccion = es.
+pub fn paquetes_es_disponibles(idioma_traduccion: &str) -> bool {
+    idioma_traduccion == "es"
 }
 
 /// Las texturas ES se publican solo para Global/SEA (SPEC 1.2).

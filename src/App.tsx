@@ -48,6 +48,14 @@ export default function App() {
     backend.estadoInicial().then(aplicar).catch(() => {});
   }, []);
 
+  async function refrescarEstado() {
+    try {
+      aplicar(await backend.estadoInicial());
+    } catch {
+      // El estado local se mantiene aunque no se pueda releer.
+    }
+  }
+
   useEffect(() => {
     const onHash = () => setPage(paginaDesdeHash());
     window.addEventListener("hashchange", onHash);
@@ -97,6 +105,8 @@ export default function App() {
               setServer={cambiarServidor}
               prota={prota}
               rutaValida={rutaValida}
+              idiomaTraduccion={idiomaTraduccion}
+              onRefrescarEstado={refrescarEstado}
             />
           )}
           {page === "mods" && <Mods />}
@@ -111,6 +121,7 @@ export default function App() {
               onCambiarOcultarId={cambiarOcultarId}
               idiomaTraduccion={idiomaTraduccion}
               onCambiarIdiomaTraduccion={cambiarIdiomaTraduccion}
+              server={server}
             />
           )}
           {page === "comunidad" && <Community />}

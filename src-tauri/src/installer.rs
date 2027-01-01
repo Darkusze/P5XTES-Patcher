@@ -244,6 +244,49 @@ pub fn aplicar_idioma_traduccion(ruta_raiz: &Path, idioma: &str) -> Result<bool,
     Ok(true)
 }
 
+/// Lee una clave de [General] del .cfg de FastTranslator (case-insensitive).
+fn leer_clave_general(texto: &str, clave: &str) -> Option<String> {
+    let mut en_general = false;
+    for linea in texto.lines() {
+        let limpia = linea.trim();
+        if limpia.starts_with('[') {
+            en_general = limpia.eq_ignore_ascii_case("[general]");
+            continue;
+        }
+        if !en_general {
+            continue;
+        }
+        if let Some((k, v)) = limpia.split_once('=') {
+            if k.trim().eq_ignore_ascii_case(clave) {
+                return Some(v.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Al instalar textos en KR/TW/CN: si el .cfg tenia `TargetLanguage = es`,
+/// lo cambia automaticamente a `en`. Devuelve true si lo modifico.
+pub fn cambiar_target_language_es_a_en(ruta_raiz: &Path) -> Result<bool, String> {
+    let cfg = ruta_raiz
+        .join("BepInEx")
+        .join("config")
+        .join("com.darkusze.p5xtes.fasttranslator.cfg");
+    let texto = match std::fs::read_to_string(&cfg) {
+        Ok(texto) => texto,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(format!("leyendo {}: {e}", cfg.display())),
+    };
+    let es_espanol = leer_clave_general(&texto, "TargetLanguage")
+        .is_some_and(|valor| valor.eq_ignore_ascii_case("es"));
+    if !es_espanol {
+        return Ok(false);
+    }
+    let nuevo = actualizar_clave_general(&texto, "TargetLanguage", "en");
+    std::fs::write(&cfg, nuevo).map_err(|e| format!("escribiendo {}: {e}", cfg.display()))?;
+    Ok(true)
+}
+
 /// Edita una unica clave de [General], conservando comentarios y demas claves.
 fn actualizar_clave_general(texto: &str, clave: &str, valor: &str) -> String {
     let mut salida = Vec::new();

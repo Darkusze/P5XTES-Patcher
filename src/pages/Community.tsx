@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { COMANDO_STEAM, ENLACES_COMUNIDAD, REPOS } from "../data/mock";
 import { backend, mensajeError } from "../lib/backend";
+import { useAppVersion } from "../lib/appVersion";
+import { useI18n, type TranslationKey } from "../i18n/useI18n";
 import { IconCopy, IconExternal, IconGitHub } from "../components/icons";
 import { Button, Cut, InfoModal, PageHead, useToast } from "../components/ui";
 
@@ -12,8 +14,16 @@ import { Button, Cut, InfoModal, PageHead, useToast } from "../components/ui";
 const MONO = 'ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace';
 const URL_GITHUB = "https://github.com/Darkusze/P5XTES";
 
+const DESCRIPCION_REPO: Record<(typeof REPOS)[number]["nombre"], TranslationKey> = {
+  "Darkusze/P5XTES": "community.repo.p5xtes.desc",
+  "JayJay34/P5XTranslate": "community.repo.translate.desc",
+  "Darkusze/P5X-Mod": "community.repo.mod.desc",
+};
+
 export function Community() {
+  const { t } = useI18n();
   const toast = useToast();
+  const version = useAppVersion();
   const [copiado, setCopiado] = useState(false);
   const [acerca, setAcerca] = useState(false);
   const temporizador = useRef<number | null>(null);
@@ -29,11 +39,11 @@ export function Community() {
     try {
       await navigator.clipboard.writeText(COMANDO_STEAM);
       setCopiado(true);
-      toast("Comando copiado al portapapeles.", "exito");
+      toast(t("community.copiedToast"), "exito");
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
       temporizador.current = window.setTimeout(() => setCopiado(false), 2200);
     } catch {
-      toast("No se pudo copiar. Selecciona el texto manualmente.", "error");
+      toast(t("community.copyError"), "error");
     }
   }
 
@@ -44,23 +54,21 @@ export function Community() {
     try {
       await backend.abrirUrl(url);
     } catch (error) {
-      toast(mensajeError(error), "error");
+      toast(mensajeError(error, t("common.operationFailed")), "error");
     }
   }
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <PageHead titulo="Comunidad / Steam Deck" />
+      <PageHead titulo={t("community.title")} />
 
       <div className="grid min-h-0 flex-1 grid-cols-[1.25fr_1fr] gap-5">
         <Cut className="flex min-h-0" edge="bg-blood">
           <div className="cut flex h-full w-full flex-col gap-5 overflow-y-auto bg-ink-850 p-6">
             <div>
-              <h2 className="display text-3xl text-bone">Steam Deck / Linux</h2>
+              <h2 className="display text-3xl text-bone">{t("community.steam.heading")}</h2>
               <p className="mt-1.5 max-w-[52ch] text-sm leading-relaxed text-smoke">
-                Estos pasos solo hacen falta bajo Wine o Proton (Steam Deck y
-                Linux): BepInEx se inyecta mediante winhttp.dll y hay que
-                forzarla como librería nativa.
+                {t("community.steam.intro")}
               </p>
             </div>
 
@@ -74,11 +82,10 @@ export function Community() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-bone">
-                    Pega el comando de lanzamiento en Steam
+                    {t("community.steam.step1.title")}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-smoke">
-                    Clic derecho en el juego, Propiedades, General, Opciones de
-                    lanzamiento.
+                    {t("community.steam.step1.desc")}
                   </p>
                 </div>
               </li>
@@ -91,11 +98,10 @@ export function Community() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-bone">
-                    Instala los tres parches desde Inicio
+                    {t("community.steam.step2.title")}
                   </p>
                   <p className="mt-1 text-sm leading-relaxed text-smoke">
-                    Traductor, Textos y Texturas. Con FastTranslator no hay
-                    ningún ajuste de rutas manual que hacer.
+                    {t("community.steam.step2.desc")}
                   </p>
                 </div>
               </li>
@@ -116,7 +122,7 @@ export function Community() {
                     className="shrink-0"
                   >
                     <IconCopy className="h-4 w-4" />
-                    {copiado ? "Copiado" : "Copiar"}
+                    {copiado ? t("community.copied") : t("community.copy")}
                   </Button>
                 </div>
               </Cut>
@@ -127,10 +133,9 @@ export function Community() {
         <Cut className="flex min-h-0" edge="bg-ink-700">
           <div className="cut flex h-full w-full flex-col gap-4 overflow-y-auto bg-ink-850 px-6 pb-6 pt-8">
             <div>
-              <h2 className="display text-3xl text-bone">Comunidad</h2>
+              <h2 className="display text-3xl text-bone">{t("community.community.heading")}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-smoke">
-                Los repositorios que alimentan el patcher y sus canales
-                oficiales. Los enlaces se abren en tu navegador.
+                {t("community.community.intro")}
               </p>
             </div>
 
@@ -150,7 +155,9 @@ export function Community() {
                         <span className="block truncate text-sm font-semibold text-bone">
                           {repo.nombre}
                         </span>
-                        <span className="block text-xs text-smoke">{repo.desc}</span>
+                        <span className="block text-xs text-smoke">
+                          {t(DESCRIPCION_REPO[repo.nombre])}
+                        </span>
                       </span>
                       <IconExternal className="h-4.5 w-4.5 shrink-0 text-smoke" />
                     </span>
@@ -161,7 +168,7 @@ export function Community() {
 
             <section aria-labelledby="canales-oficiales" className="mt-2 border-t border-ink-700 pt-4">
               <h3 id="canales-oficiales" className="display text-xl text-bone">
-                Comunidad y soporte
+                {t("community.support.title")}
               </h3>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {ENLACES_COMUNIDAD.map((enlace) => (
@@ -189,7 +196,7 @@ export function Community() {
                 onClick={() => setAcerca(true)}
                 className="mt-3 w-full justify-center"
               >
-                Acerca de P5XTES Patcher
+                {t("community.about.button")}
               </Button>
             </section>
           </div>
@@ -198,26 +205,22 @@ export function Community() {
 
       <InfoModal
         abierto={acerca}
-        titulo="Acerca de P5XTES Patcher"
+        titulo={t("community.about.title")}
         onCerrar={() => setAcerca(false)}
       >
         <div className="flex flex-col gap-4">
           <p>
-            P5XTES Patcher descarga e instala la traducción de Persona 5: The
-            Phantom X. Incluye FastTranslator, los paquetes en español para
-            Global/SEA, textos en inglés para KR, TW y CN, y traducción
-            automática para otros idiomas sin soporte oficial del equipo.
+            {t("community.about.desc1")}
           </p>
           <p>
-            Desarrollado por la comunidad, sin ánimo de lucro. No afiliado a
-            SEGA, Atlus ni Perfect World.
+            {t("community.about.desc2")}
           </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-            <dt>Versión</dt>
-            <dd className="font-semibold text-bone">4.0.0</dd>
-            <dt>Autor</dt>
+            <dt>{t("community.about.version")}</dt>
+            <dd className="font-semibold text-bone">{version}</dd>
+            <dt>{t("community.about.author")}</dt>
             <dd className="font-semibold text-bone">Shinoesp / Darkusze</dd>
-            <dt>Licencia</dt>
+            <dt>{t("community.about.license")}</dt>
             <dd className="font-semibold text-bone">MIT</dd>
           </dl>
           <a

@@ -119,15 +119,43 @@ pub async fn paquetes_p5xtes() -> Result<PaquetesP5XTES, String> {
     Ok(out)
 }
 
-// ---------- Textos asiaticos: commits y zipball (SPEC 1.3) ----------
+// ---------- Textos asiaticos: commits y archivo de main (SPEC 1.3) ----------
+
+#[derive(Deserialize)]
+struct FechaCommitJson {
+    date: String,
+}
+
+#[derive(Deserialize)]
+struct DetalleCommitJson {
+    author: Option<FechaCommitJson>,
+    committer: Option<FechaCommitJson>,
+}
 
 #[derive(Deserialize)]
 struct CommitJson {
     sha: String,
+    commit: Option<DetalleCommitJson>,
 }
 
-/// SHA (40 hex) del ultimo commit que toco `<tag>` (KR/TW/CN) en main.
-pub async fn commit_sha(tag: &str) -> Result<String, String> {
+/// Ultimo commit que toco `<tag>` (KR/TW/CN) en main: SHA completo y fecha
+/// corta (YYYY-MM-DD) para mostrarla como version disponible.
+#[derive(Clone, Debug)]
+pub struct CommitRemoto {
+    pub sha: String,
+    pub fecha: String,
+}
+
+fn fecha_corta(fecha: &str) -> String {
+    if fecha.len() >= 10 {
+        fecha[..10].to_string()
+    } else {
+        fecha.to_string()
+    }
+}
+
+/// Ultimo commit (SHA + fecha) que toco la carpeta `<tag>` en main.
+pub async fn ultimo_commit(tag: &str) -> Result<CommitRemoto, String> {
     let url = format!(
         "https://api.github.com/repos/{REPO_P5XTRANSLATE}/commits?path={tag}&sha=main&per_page=1"
     );
@@ -141,15 +169,32 @@ pub async fn commit_sha(tag: &str) -> Result<String, String> {
         .json()
         .await
         .map_err(|e| format!("parseo de commits: {e}"))?;
-    commits
+    let commit = commits
         .first()
-        .map(|c| c.sha.clone())
-        .ok_or_else(|| format!("sin commits para la ruta {tag}"))
+        .ok_or_else(|| format!("sin commits para la ruta {tag}"))?;
+    let fecha = commit
+        .commit
+        .as_ref()
+        .and_then(|detalle| {
+            detalle
+                .author
+                .as_ref()
+                .or(detalle.committer.as_ref())
+                .map(|f| fecha_corta(&f.date))
+        })
+        .unwrap_or_default();
+    Ok(CommitRemoto { sha: commit.sha.clone(), fecha })
 }
 
-/// URL del zipball de P5XTranslate (rama main).
+/// SHA (40 hex) del ultimo commit que toco `<tag>` (KR/TW/CN) en main.
+pub async fn commit_sha(tag: &str) -> Result<String, String> {
+    Ok(ultimo_commit(tag).await?.sha)
+}
+
+/// URL del archivo ZIP de la rama main de P5XTranslate. Al extraerlo la
+/// carpeta raiz es `P5XTranslate-main/` con las subcarpetas KR/, TW/ y CN/.
 pub fn url_zipball() -> String {
-    format!("https://api.github.com/repos/{REPO_P5XTRANSLATE}/zipball/main")
+    format!("https://github.com/{REPO_P5XTRANSLATE}/archive/refs/heads/main.zip")
 }
 
 // ---------- Mods publicados (SPEC 5.2) ----------
